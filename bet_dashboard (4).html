@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bet Tracker Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:        #0b0f14;
+    --surface:   #111820;
+    --surface2:  #19232f;
+    --border:    #1f2d3d;
+    --accent:    #00d4ff;
+    --accent2:   #ff6b35;
+    --green:     #00e676;
+    --red:       #ff4d6d;
+    --yellow:    #ffd166;
+    --text:      #e0eaf5;
+    --muted:     #5a7a96;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID LINES BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+  /* ── HEADER ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #0066ff);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo h1 { font-family: var(--mono); font-size: 18px; letter-spacing: -0.5px; color: var(--text); }
+  .logo span { font-family: var(--sans); font-size: 12px; color: var(--muted); font-weight: 300; }
+
+  /* ── CONNECT BAR ── */
+  .connect-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .connect-bar label { font-size: 13px; color: var(--muted); white-space: nowrap; font-weight: 500; }
+  .connect-bar input {
+    flex: 1; min-width: 260px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text);
+    font-family: var(--mono); font-size: 12px;
+    padding: 10px 14px; outline: none;
+    transition: border-color .2s;
+  }
+  .connect-bar input:focus { border-color: var(--accent); }
+  .btn {
+    padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer;
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    transition: all .2s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #33ddff; transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-family: var(--mono);
+    padding: 6px 12px; border-radius: 100px;
+    border: 1px solid;
+  }
+  .status-pill.ok    { color: var(--green); border-color: var(--green); background: rgba(0,230,118,.08); }
+  .status-pill.err   { color: var(--red);   border-color: var(--red);   background: rgba(255,77,109,.08); }
+  .status-pill.idle  { color: var(--muted); border-color: var(--border); background: transparent; }
+  .status-pill::before { content: '●'; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    transition: border-color .2s, transform .2s;
+    position: relative; overflow: hidden;
+  }
+  .kpi:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .kpi::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0; transition: opacity .2s;
+  }
+  .kpi:hover::after { opacity: 1; }
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+  .kpi-value { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1; }
+  .kpi-value.green  { color: var(--green); }
+  .kpi-value.red    { color: var(--red); }
+  .kpi-value.accent { color: var(--accent); }
+  .kpi-value.yellow { color: var(--yellow); }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* ── CHARTS ROW ── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px; margin-bottom: 28px;
+  }
+  @media(max-width: 900px) { .charts-row { grid-template-columns: 1fr 1fr; } }
+  @media(max-width: 600px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--muted); margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; height: 180px; }
+
+  /* ── TABLE ── */
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 28px; }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px; border-bottom: 1px solid var(--border);
+  }
+  .table-header h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-size: 12px; cursor: pointer;
+    font-family: var(--sans); transition: all .15s;
+  }
+  .filter-btn:hover, .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--muted); padding: 10px 14px;
+    text-align: left; border-bottom: 1px solid var(--border);
+    white-space: nowrap; background: var(--surface2);
+  }
+  td { padding: 11px 14px; border-bottom: 1px solid rgba(31,45,61,.6); white-space: nowrap; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 5px;
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+  }
+  .badge.won     { background: rgba(0,230,118,.15); color: var(--green); }
+  .badge.lost    { background: rgba(255,77,109,.15); color: var(--red); }
+  .badge.void    { background: rgba(255,209,102,.12); color: var(--yellow); }
+  .badge.pending { background: rgba(90,122,150,.2); color: var(--muted); }
+
+  .pl-pos { color: var(--green); font-family: var(--mono); font-weight: 700; }
+  .pl-neg { color: var(--red);   font-family: var(--mono); font-weight: 700; }
+  .pl-zero { color: var(--muted); font-family: var(--mono); }
+
+  /* ── SITE BREAKDOWN ── */
+  .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .site-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  }
+  .site-name { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+  .site-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .site-key { font-size: 12px; color: var(--muted); }
+  .site-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .win-bar-wrap { background: var(--bg); border-radius: 4px; height: 5px; margin-top: 10px; overflow: hidden; }
+  .win-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width .8s ease; }
+
+  /* ── CAPPER TABLE ── */
+  .capper-table { width: 100%; }
+  .capper-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .capper-row:last-child { border-bottom: none; }
+  .capper-name { flex: 1; font-size: 13px; font-weight: 500; }
+  .capper-stat { font-family: var(--mono); font-size: 12px; color: var(--muted); width: 60px; text-align: right; }
+  .capper-pl { font-family: var(--mono); font-size: 13px; font-weight: 700; width: 70px; text-align: right; }
+
+  /* ── EMPTY / LOADING ── */
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty h3 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .empty p { font-size: 13px; line-height: 1.6; }
+  .loader { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px; color: var(--muted); font-family: var(--mono); font-size: 13px; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pl-curve-wrap { margin-bottom: 28px; }
+  .pl-curve-wrap .card { }
+  .chart-wrap-tall { position: relative; height: 220px; }
+
+  /* instructions overlay */
+  .instructions {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px; margin-bottom: 28px;
+  }
+  .instructions h3 { font-family: var(--mono); font-size: 14px; color: var(--accent); margin-bottom: 16px; }
+  .instructions ol { padding-left: 20px; }
+  .instructions li { font-size: 13px; line-height: 2; color: var(--text); }
+  .instructions code {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 2px 7px; font-family: var(--mono); font-size: 11px; color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📊</div>
+      <div>
+        <h1>BET TRACKER</h1>
+        <span>Multi-platform betting dashboard</span>
+      </div>
+    </div>
+    <div id="statusPill" class="status-pill idle">Not connected</div>
+  </header>
+
+  <!-- CONNECT BAR -->
+  <div class="connect-bar">
+    <label>Google Sheet CSV URL</label>
+    <input id="sheetUrl" type="text" placeholder="Paste your published CSV link here…" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTDOuxUbkkrzafnQV0hf9nwVJRnjDnUiBt3XgJEO3a2bp6KRxYgsi4ywUWBYi13fA/pub?gid=1952805501&single=true&output=csv" />
+    <button class="btn btn-primary" onclick="loadSheet()">Load Data</button>
+    <button class="btn btn-secondary" onclick="loadDemo()">Load Demo</button>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="mainContent">
+    <div class="instructions">
+      <h3>// HOW TO CONNECT YOUR SHEET</h3>
+      <ol>
+        <li>Open your <strong>Bet Tracker Google Sheet</strong></li>
+        <li>Go to <code>File → Share → Publish to web</code></li>
+        <li>Select <code>Bet Log</code> sheet → format <code>Comma-separated values (.csv)</code> → click <code>Publish</code></li>
+        <li>Copy the URL and paste it above, then click <strong>Load Data</strong></li>
+      </ol>
+    </div>
+    <div class="empty">
+      <div class="empty-icon">🎯</div>
+      <h3>No data loaded yet</h3>
+      <p>Connect your Google Sheet above or hit <strong>Load Demo</strong> to preview with sample data.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── DATA ────────────────────────────────────────────────────────────────────
+
+const DEMO = [
+  ["Date Placed","Date Settled","Site","Sport / League","Event","Market / Bet","Bet Type","Capper / Source","Odds","Stake","Potential Payout","Status","P&L","Notes"],
+  ["2025-04-01","2025-04-01","GGBET","CS2","FaZe vs Astralis","FaZe ML","Single","CappersUnion","1.85","100","185","Won","85",""],
+  ["2025-04-02","2025-04-02","Shuffle","Football","PSG vs Lyon","Over 2.5","Single","BetKing","1.72","50","86","Lost","-50",""],
+  ["2025-04-03","2025-04-04","Polymarket","Politics","Election Market","Yes shares","Single","Self","1.60","200","320","Won","120","Good price"],
+  ["2025-04-05","2025-04-05","Thunderpick","Valorant","NaVi vs Fnatic","NaVi -1.5","Single","ValoTips","2.10","75","157.5","Won","82.5",""],
+  ["2025-04-06","2025-04-07","GGBET","CS2","Navi vs Vitality","Parlay","Parlay","CappersUnion","3.40","30","102","Lost","-30","Parlay bust"],
+  ["2025-04-08","2025-04-08","Shuffle","Basketball","Lakers vs Bulls","Lakers -5.5","Single","BetKing","1.90","60","114","Won","54",""],
+  ["2025-04-09","2025-04-10","GGBET","LoL","T1 vs Gen.G","T1 ML","Single","Self","1.65","80","132","Lost","-80",""],
+  ["2025-04-10","2025-04-10","Polymarket","Crypto","BTC above 70k","Yes","Single","Self","1.50","150","225","Won","75",""],
+  ["2025-04-11","","Thunderpick","CS2","G2 vs Liquid","G2 ML","Single","ValoTips","1.78","50","89","Pending","",""],
+  ["2025-04-12","2025-04-12","Shuffle","Football","Man City vs Arsenal","Both Score","Single","BetKing","1.95","40","78","Lost","-40",""],
+  ["2025-04-13","2025-04-13","GGBET","CS2","MOUZ vs Heroic","MOUZ ML","Single","CappersUnion","2.20","60","132","Won","72",""],
+  ["2025-04-14","2025-04-14","Polymarket","Politics","Senate Race","Yes","Single","Self","1.40","100","140","Void","0","Market resolved void"],
+  ["2025-04-15","2025-04-15","Thunderpick","Valorant","Sentinels vs 100T","Sentinels ML","Single","ValoTips","1.85","45","83.25","Won","37.8",""],
+  ["2025-04-16","","GGBET","Dota 2","Team Spirit vs PSG","Team Spirit","Single","CappersUnion","1.70","70","119","Pending","",""],
+  ["2025-04-17","2025-04-17","Shuffle","MMA","UFC Fight Night","Pereira sub round 2","Parlay","BetKing","5.50","20","110","Won","90",""],
+];
+
+let allBets = [];
+let charts = {};
+let currentFilter = 'All';
+
+// ── PARSE ────────────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCSVLine(lines[i]);
+    if (cols.length < 2 || !cols[0]) continue;
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = (cols[idx] || '').replace(/"/g, '').trim(); });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function splitCSVLine(line) {
+  const result = []; let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') { inQ = !inQ; }
+    else if (line[i] === ',' && !inQ) { result.push(cur); cur = ''; }
+    else { cur += line[i]; }
+  }
+  result.push(cur);
+  return result;
+}
+
+function rowsFromMatrix(matrix) {
+  const headers = matrix[0];
+  return matrix.slice(1).filter(r => r[0]).map(r => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = (r[i] || '').toString().trim(); });
+    return obj;
+  });
+}
+
+// ── LOAD ─────────────────────────────────────────────────────────────────────
+async function loadSheet() {
+  const url = document.getElementById('sheetUrl').value.trim();
+  if (!url) { alert('Please paste a Google Sheets CSV URL first.'); return; }
+  setStatus('loading');
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error('Fetch failed');
+    const text = await res.text();
+    allBets = parseCSV(text);
+    if (allBets.length === 0) throw new Error('empty');
+    setStatus('ok');
+    renderAll();
+  } catch(e) {
+    setStatus('err');
+    alert('Could not load the sheet. Make sure the URL is your published CSV link.');
+  }
+}
+
+function loadDemo() {
+  allBets = rowsFromMatrix(DEMO);
+  setStatus('ok', 'Demo mode');
+  renderAll();
+}
+
+function setStatus(state, label) {
+  const p = document.getElementById('statusPill');
+  p.className = 'status-pill ' + (state === 'loading' ? 'idle' : state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'idle');
+  p.textContent = label || (state === 'loading' ? 'Loading…' : state === 'ok' ? 'Connected' : state === 'err' ? 'Error' : 'Not connected');
+}
+
+
+// ── MONTHLY BREAKDOWN ────────────────────────────────────────────────────────
+function renderMonthly(bets) {
+  const months = {};
+  bets.forEach(b => {
+    const d = b['Date Placed'] || '';
+    if (!d) return;
+    // support YYYY-MM-DD
+    let key = '';
+    if (/^\d{4}-\d{2}/.test(d)) key = d.slice(0,7);
+    else return;
+    if (!months[key]) months[key] = { bets:0, won:0, lost:0, pl:0, staked:0 };
+    months[key].bets++;
+    if (b['Status']==='Won')  months[key].won++;
+    if (b['Status']==='Lost') months[key].lost++;
+    months[key].pl     += parseFloat(b['P&L']  || 0);
+    if (b['Status'] !== 'Pending') months[key].staked += parseFloat(b['Stake'] || 0);
+  });
+
+  const keys = Object.keys(months).sort();
+  if (!keys.length) return '';
+
+  const rows = keys.map(k => {
+    const m = months[k];
+    const wr = (m.won+m.lost) > 0 ? (m.won/(m.won+m.lost)*100).toFixed(1)+'%' : '—';
+    const roi = m.staked > 0 ? (m.pl/m.staked*100).toFixed(1)+'%' : '—';
+    const plCls = m.pl >= 0 ? 'pl-pos' : 'pl-neg';
+    const [yr, mo] = k.split('-');
+    const label = new Date(+yr, +mo-1, 1).toLocaleString('default', { month:'short', year:'numeric' });
+    return `<tr>
+      <td style="font-family:var(--mono);font-weight:600">${label}</td>
+      <td style="font-family:var(--mono)">${m.bets}</td>
+      <td style="font-family:var(--mono)">${m.won}W / ${m.lost}L</td>
+      <td style="font-family:var(--mono)">${wr}</td>
+      <td class="${plCls}">${m.pl >= 0 ? '+' : ''}${m.pl.toFixed(2)}</td>
+      <td style="font-family:var(--mono);color:var(--muted)">${roi}</td>
+    </tr>`;
+  }).reverse().join('');
+
+  return `
+  <div class="section-title">By Month</div>
+  <div class="table-card" style="margin-bottom:28px">
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>Month</th><th>Bets</th><th>Record</th><th>Win Rate</th><th>P&L</th><th>ROI</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderAll() {
+  const bets = filtered();
+  document.getElementById('mainContent').innerHTML = `
+    ${renderKPIs(bets)}
+    ${renderCharts(bets)}
+    ${renderPLCurve(bets)}
+    ${renderSiteBreakdown(bets)}
+    ${renderCapperBreakdown(bets)}
+    ${renderMonthly(bets)}
+    ${renderTable(bets)}
+  `;
+  drawCharts(bets);
+  drawPLCurve(bets);
+}
+
+function filtered() {
+  if (currentFilter === 'All') return allBets;
+  return allBets.filter(b => b['Status'] === currentFilter);
+}
+
+// ── KPIs ─────────────────────────────────────────────────────────────────────
+function renderKPIs(bets) {
+  const settled = bets.filter(b => ['Won','Lost','Void'].includes(b['Status']));
+  const won = bets.filter(b => b['Status'] === 'Won').length;
+  const lost = bets.filter(b => b['Status'] === 'Lost').length;
+  const winRate = (won + lost) > 0 ? (won / (won + lost) * 100) : 0;
+  const pl = bets.reduce((s, b) => s + parseFloat(b['P&L'] || 0), 0);
+  const staked = settled.reduce((s, b) => s + parseFloat(b['Stake'] || 0), 0);
+  const roi = staked > 0 ? (pl / staked * 100) : 0;
+  const avgOdds = bets.filter(b => b['Odds']).reduce((s, b, _, a) => s + parseFloat(b['Odds']||0)/a.length, 0);
+  const pending = bets.filter(b => b['Status'] === 'Pending').length;
+  const plCls = pl >= 0 ? 'green' : 'red';
+  const roiCls = roi >= 0 ? 'green' : 'red';
+
+  return `
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total Bets</div><div class="kpi-value accent">${bets.length}</div><div class="kpi-sub">${pending} pending</div></div>
+    <div class="kpi"><div class="kpi-label">Win Rate</div><div class="kpi-value accent">${winRate.toFixed(1)}%</div><div class="kpi-sub">${won}W / ${lost}L</div></div>
+    <div class="kpi"><div class="kpi-label">Total P&L</div><div class="kpi-value ${plCls}">${pl >= 0 ? '+' : ''}${pl.toFixed(2)}</div><div class="kpi-sub">ROI: ${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</div></div>
+    <div class="kpi"><div class="kpi-label">Staked</div><div class="kpi-value">${staked.toFixed(0)}</div><div class="kpi-sub">settled bets</div></div>
+    <div class="kpi"><div class="kpi-label">Avg Odds</div><div class="kpi-value yellow">${avgOdds.toFixed(2)}</div><div class="kpi-sub">decimal</div></div>
+    <div class="kpi"><div class="kpi-label">ROI</div><div class="kpi-value ${roiCls}">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</div><div class="kpi-sub">on settled stake</div></div>
+  </div>`;
+}
+
+// ── CHARTS ───────────────────────────────────────────────────────────────────
+function renderCharts(bets) {
+  return `
+  <div class="charts-row">
+    <div class="card"><div class="card-title">Result Split</div><div class="chart-wrap"><canvas id="chartResults"></canvas></div></div>
+    <div class="card"><div class="card-title">P&amp;L by Site</div><div class="chart-wrap"><canvas id="chartSite"></canvas></div></div>
+    <div class="card"><div class="card-title">Bets by Sport</div><div class="chart-wrap"><canvas id="chartSport"></canvas></div></div>
+  </div>`;
+}
+
+function drawCharts(bets) {
+  const cfg = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#5a7a96', font: { family: 'DM Sans', size: 11 }, boxWidth: 12 } } } };
+
+  // Results donut
+  const won = bets.filter(b => b['Status']==='Won').length;
+  const lost = bets.filter(b => b['Status']==='Lost').length;
+  const void_ = bets.filter(b => b['Status']==='Void').length;
+  const pend = bets.filter(b => b['Status']==='Pending').length;
+  if (charts.results) charts.results.destroy();
+  charts.results = new Chart(document.getElementById('chartResults'), {
+    type: 'doughnut',
+    data: { labels: ['Won','Lost','Void','Pending'], datasets: [{ data: [won,lost,void_,pend], backgroundColor: ['#00e676','#ff4d6d','#ffd166','#5a7a96'], borderWidth: 0, hoverOffset: 6 }] },
+    options: { ...cfg, cutout: '65%' }
+  });
+
+  // P&L by site
+  const sites = ['GGBET','Polymarket','Shuffle','Thunderpick','Other'];
+  const sitePL = sites.map(s => bets.filter(b => b['Site']===s).reduce((sum, b) => sum + parseFloat(b['P&L']||0), 0));
+  if (charts.site) charts.site.destroy();
+  charts.site = new Chart(document.getElementById('chartSite'), {
+    type: 'bar',
+    data: { labels: sites, datasets: [{ data: sitePL, backgroundColor: sitePL.map(v => v >= 0 ? 'rgba(0,230,118,.7)' : 'rgba(255,77,109,.7)'), borderRadius: 6, borderSkipped: false }] },
+    options: { ...cfg, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#5a7a96', font: { size: 10 } }, grid: { color: '#1f2d3d' } }, y: { ticks: { color: '#5a7a96', font: { size: 10 } }, grid: { color: '#1f2d3d' } } } }
+  });
+
+  // Bets by sport
+  const sports = {};
+  bets.forEach(b => { const s = b['Sport / League'] || 'Other'; sports[s] = (sports[s]||0)+1; });
+  const sportKeys = Object.keys(sports).sort((a,b) => sports[b]-sports[a]).slice(0,8);
+  if (charts.sport) charts.sport.destroy();
+  charts.sport = new Chart(document.getElementById('chartSport'), {
+    type: 'bar',
+    data: { labels: sportKeys, datasets: [{ data: sportKeys.map(k => sports[k]), backgroundColor: 'rgba(0,212,255,.5)', borderRadius: 6, borderSkipped: false }] },
+    options: { ...cfg, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#5a7a96', font: { size: 10 } }, grid: { color: '#1f2d3d' } }, y: { ticks: { color: '#5a7a96', font: { size: 10 } }, grid: { color: 'transparent' } } } }
+  });
+}
+
+// ── P&L CURVE ────────────────────────────────────────────────────────────────
+function renderPLCurve(bets) {
+  return `<div class="pl-curve-wrap"><div class="card"><div class="card-title">Cumulative P&amp;L Curve</div><div class="chart-wrap-tall"><canvas id="chartPL"></canvas></div></div></div>`;
+}
+
+function drawPLCurve(bets) {
+  const sorted = [...bets].filter(b => b['Date Placed']).sort((a,b) => a['Date Placed'].localeCompare(b['Date Placed']));
+  let cum = 0;
+  const labels = [];
+  const data = sorted.map((b, i) => { cum += parseFloat(b['P&L']||0); labels.push(b['Date Placed']); return cum; });
+  if (charts.pl) charts.pl.destroy();
+  const color = cum >= 0 ? '#00e676' : '#ff4d6d';
+  charts.pl = new Chart(document.getElementById('chartPL'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: color,
+        backgroundColor: cum >= 0 ? 'rgba(0,230,118,.08)' : 'rgba(255,77,109,.08)',
+        borderWidth: 2, pointRadius: 3, pointHoverRadius: 5,
+        fill: true, tension: 0.3,
+        pointBackgroundColor: color
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#5a7a96', font: { size: 10 }, maxTicksLimit: 10 }, grid: { color: '#1f2d3d' } },
+        y: { ticks: { color: '#5a7a96', font: { size: 10 } }, grid: { color: '#1f2d3d' } }
+      }
+    }
+  });
+}
+
+// ── SITE BREAKDOWN ────────────────────────────────────────────────────────────
+function renderSiteBreakdown(bets) {
+  const sites = ['GGBET','Polymarket','Shuffle','Thunderpick','Other'];
+  const cards = sites.map(site => {
+    const sb = bets.filter(b => b['Site'] === site);
+    if (!sb.length) return '';
+    const won = sb.filter(b => b['Status']==='Won').length;
+    const lost = sb.filter(b => b['Status']==='Lost').length;
+    const pl = sb.reduce((s, b) => s + parseFloat(b['P&L']||0), 0);
+    const wr = (won+lost) > 0 ? won/(won+lost)*100 : 0;
+    const plCls = pl >= 0 ? 'pl-pos' : 'pl-neg';
+    return `
+    <div class="site-card">
+      <div class="site-name">${site}</div>
+      <div class="site-row"><span class="site-key">Bets</span><span class="site-val">${sb.length}</span></div>
+      <div class="site-row"><span class="site-key">Record</span><span class="site-val">${won}W / ${lost}L</span></div>
+      <div class="site-row"><span class="site-key">P&L</span><span class="${plCls}">${pl >= 0 ? '+' : ''}${pl.toFixed(2)}</span></div>
+      <div class="win-bar-wrap"><div class="win-bar" style="width:${wr}%"></div></div>
+      <div style="text-align:right;font-size:11px;color:var(--muted);margin-top:4px">${wr.toFixed(0)}% win rate</div>
+    </div>`;
+  }).filter(Boolean).join('');
+  return `<div class="section-title">By Platform</div><div class="breakdown-grid">${cards}</div>`;
+}
+
+// ── CAPPER BREAKDOWN ──────────────────────────────────────────────────────────
+function renderCapperBreakdown(bets) {
+  const cappers = {};
+  bets.forEach(b => {
+    const c = b['Capper / Source'] || 'Unknown';
+    if (!cappers[c]) cappers[c] = { bets: 0, won: 0, lost: 0, pl: 0 };
+    cappers[c].bets++;
+    if (b['Status']==='Won') cappers[c].won++;
+    if (b['Status']==='Lost') cappers[c].lost++;
+    cappers[c].pl += parseFloat(b['P&L']||0);
+  });
+  const rows = Object.entries(cappers).sort((a,b) => b[1].pl - a[1].pl).map(([name, d]) => {
+    const wr = (d.won+d.lost) > 0 ? (d.won/(d.won+d.lost)*100).toFixed(0)+'%' : '-';
+    const plCls = d.pl >= 0 ? 'pl-pos' : 'pl-neg';
+    return `
+    <div class="capper-row">
+      <div class="capper-name">${name}</div>
+      <div class="capper-stat">${d.bets} bets</div>
+      <div class="capper-stat">${wr} WR</div>
+      <div class="capper-pl ${plCls}">${d.pl >= 0 ? '+' : ''}${d.pl.toFixed(2)}</div>
+    </div>`;
+  }).join('');
+  return `
+  <div class="section-title">By Capper / Source</div>
+  <div class="card" style="margin-bottom:28px"><div class="capper-table">${rows}</div></div>`;
+}
+
+// ── TABLE ─────────────────────────────────────────────────────────────────────
+function renderTable(bets) {
+  const filters = ['All','Won','Lost','Void','Pending'];
+  const filterBtns = filters.map(f => `<button class="filter-btn${f===currentFilter?' active':''}" onclick="setFilter('${f}')">${f}</button>`).join('');
+
+  const rows = bets.slice().reverse().slice(0,100).map(b => {
+    const pl = parseFloat(b['P&L']||0);
+    const plStr = b['P&L'] !== '' ? `<span class="${pl > 0 ? 'pl-pos' : pl < 0 ? 'pl-neg' : 'pl-zero'}">${pl >= 0 ? '+' : ''}${pl.toFixed(2)}</span>` : '<span class="pl-zero">—</span>';
+    const st = (b['Status']||'').toLowerCase();
+    return `<tr>
+      <td style="color:var(--muted);font-size:11px;font-family:var(--mono)">${b['Date Placed']||'—'}</td>
+      <td><span class="badge ${st}">${b['Status']||'—'}</span></td>
+      <td style="font-weight:600">${b['Site']||'—'}</td>
+      <td style="color:var(--muted)">${b['Sport / League']||'—'}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${b['Event']||'—'}</td>
+      <td style="color:var(--muted);font-size:12px">${b['Market / Bet']||'—'}</td>
+      <td style="color:var(--muted)">${b['Capper / Source']||'—'}</td>
+      <td style="font-family:var(--mono);color:var(--yellow)">${b['Odds']||'—'}</td>
+      <td style="font-family:var(--mono)">${b['Stake']||'—'}</td>
+      <td>${plStr}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <div class="table-card">
+    <div class="table-header">
+      <h3>Bet History <span style="color:var(--accent);font-family:var(--mono)">(${bets.length})</span></h3>
+      <div class="filters">${filterBtns}</div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>Date</th><th>Status</th><th>Site</th><th>Sport</th><th>Event</th><th>Market</th><th>Capper</th><th>Odds</th><th>Stake</th><th>P&L</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  renderAll();
+}
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('betTrackerUrl');
+  if (saved) document.getElementById('sheetUrl').value = saved;
+  // Auto-load if URL is already set
+  const url = document.getElementById('sheetUrl').value.trim();
+  if (url) loadSheet();
+});
+
+document.getElementById('sheetUrl').addEventListener('change', () => {
+  localStorage.setItem('betTrackerUrl', document.getElementById('sheetUrl').value);
+});
+</script>
+</body>
+</html>
